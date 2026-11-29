@@ -34,6 +34,7 @@ message(STATUS "Test ${target}")
 set(sources
     main.cpp
     AllVersions_test.cpp
+    DelayedBinding_test.cpp
     RingBuffer_test.cpp
     SharedBitfield_test.cpp
     Boolean_compilation_test.cpp

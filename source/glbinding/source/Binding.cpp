@@ -178,8 +178,25 @@ void Binding::initialize(
 
         s_getProcAddress() = functionPointerResolver == nullptr ? s_firstGetProcAddress() : functionPointerResolver;
 
-        if (s_bindings().find(context) != s_bindings().cend())
+        const auto binding = s_bindings().find(context);
+
+        if (binding != s_bindings().cend())
         {
+            // The context is already initialized: the function resolution source was
+            // (re-)assigned, so allow previously failed function resolutions of this
+            // context to be retried using the new source
+            ++s_resolutionGenerations()[binding->second];
+
+            if(_useContext)
+            {
+                useContext(context);
+            }
+
+            if (_resolveFunctions)
+            {
+                resolveFunctions();
+            }
+
             return;
         }
 
@@ -309,6 +326,8 @@ void Binding::provideState(const int pos)
             function->resizeStates(pos + 1);
         }
 
+        s_resolutionGenerations().resize(static_cast<std::size_t>(pos) + 1, 0u);
+
         s_maxPos() = pos;
     }
 }
@@ -435,6 +454,26 @@ glbinding::GetProcAddress & Binding::s_firstGetProcAddress()
     static glbinding::GetProcAddress getProcAddress = nullptr;
 
     return getProcAddress;
+}
+
+std::vector<unsigned int> & Binding::s_resolutionGenerations()
+{
+    static std::vector<unsigned int> resolutionGenerations;
+
+    return resolutionGenerations;
+}
+
+unsigned int Binding::currentResolutionGeneration()
+{
+    const auto pos = s_pos();
+    const auto & generations = s_resolutionGenerations();
+
+    if (pos < 0 || static_cast<std::size_t>(pos) >= generations.size())
+    {
+        return 0u;
+    }
+
+    return generations[static_cast<std::size_t>(pos)];
 }
 
 

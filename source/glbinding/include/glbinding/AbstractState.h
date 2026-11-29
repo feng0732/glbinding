@@ -87,9 +87,10 @@ public:
     bool isResolved() const;
 
 protected:
-    ProcAddress  m_address;      ///< The function pointer to the OpenGL function
-    bool         m_initialized;  ///< Whether this state is initialized or not
-    CallbackMask m_callbackMask; ///< The callback mask that is considered when dispatching function calls
+    ProcAddress  m_address;              ///< The function pointer to the OpenGL function
+    bool         m_initialized;          ///< Whether this state is initialized or not
+    CallbackMask m_callbackMask;         ///< The callback mask that is considered when dispatching function calls
+    unsigned int m_resolutionGeneration; ///< The generation of the function resolution source used for the last resolution attempt
 };
 
 

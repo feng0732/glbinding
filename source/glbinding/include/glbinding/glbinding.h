@@ -76,6 +76,11 @@ GLBINDING_API void initialize(glbinding::GetProcAddress functionPointerResolver,
 *  @remark
 *    A functionPointerResolver with value 'nullptr' will get initialized with the function
 *    pointer from the initial thread.
+*
+*  @remark
+*    If the context is already initialized, the function pointer resolver is updated
+*    and previously unresolved functions are resolved again using the new resolver.
+*    Functions that were resolved before are left untouched.
 */
 GLBINDING_API void initialize(ContextHandle context, glbinding::GetProcAddress functionPointerResolver, bool useContext = true, bool resolveFunctions = true);
 

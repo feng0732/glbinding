@@ -8,6 +8,7 @@ AbstractState::AbstractState()
 : m_address(nullptr)
 , m_initialized(false)
 , m_callbackMask(CallbackMask::None)
+, m_resolutionGeneration(0)
 {
 }
 

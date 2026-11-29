@@ -30,7 +30,7 @@ void AbstractFunction::resolveAddress()
 {
     auto & currentState = state();
 
-    if (currentState.isInitialized())
+    if (currentState.isResolved())
     {
         return;
     }
@@ -50,7 +50,7 @@ bool AbstractFunction::isResolved() const
 
 ProcAddress AbstractFunction::address() const
 {
-    if (!state().isInitialized())
+    if (!state().isResolved())
     {
         const_cast<AbstractFunction*>(this)->resolveAddress();
     }

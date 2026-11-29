@@ -43,6 +43,8 @@ namespace glbinding
 */
 class GLBINDING_API Binding
 {
+    friend class State;
+
 public:
     /**
     *  @brief
@@ -117,6 +119,11 @@ public:
     *  @remark
     *    A functionPointerResolver with value 'nullptr' will get initialized with the function
     *    pointer from the initial thread.
+    *
+    *  @remark
+    *    If the context is already initialized, the function pointer resolver is updated
+    *    and previously unresolved functions are resolved again using the new resolver.
+    *    Functions that were resolved before are left untouched.
     */
     static void initialize(ContextHandle context, glbinding::GetProcAddress functionPointerResolver, bool useContext = true, bool resolveFunctions = true);
 
@@ -3506,6 +3513,8 @@ protected:
     static std_boost::recursive_mutex & s_mutex();                          ///< Mutex
     static std::unordered_map<ContextHandle, int> & s_bindings();           ///< Map (handle->position) of initialized contexts
     static glbinding::GetProcAddress & s_firstGetProcAddress();             ///< First address of function resolution method
+    static std::vector<unsigned int> & s_resolutionGenerations();           ///< Per-State-position generation of the function resolution source, increased on each re-initialization of the associated context
+    static unsigned int currentResolutionGeneration();                      ///< Generation of the function resolution source of the current State position
 };
 
 

@@ -29,6 +29,10 @@ public:
     *
     *  @param[in] name
     *    Name of the function to be resolved
+    *
+    *  @remark
+    *    If the function could not be resolved, the resolution is only retried
+    *    after the function resolution source was updated (see Binding::initialize).
     */
     virtual void resolve(const char * name) override;
 };
