@@ -45,4 +45,10 @@ void AbstractState::setCallbackMask(CallbackMask mask)
     m_callbackMask = mask;
 }
 
+void AbstractState::invalidate()
+{
+    m_address = nullptr;
+    m_initialized = false;
+}
+
 } // namespace glbinding

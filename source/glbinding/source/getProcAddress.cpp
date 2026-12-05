@@ -2,6 +2,9 @@
 #include <glbinding/getProcAddress.h>
 
 #include <cassert>
+#include <mutex>
+
+#include <glbinding/Binding.h>
 
 #ifdef SYSTEM_WINDOWS
     #include <string>
@@ -12,25 +15,165 @@
 #endif
 
 
-namespace glbinding {
+namespace glbinding
+{
+
+
+namespace
+{
+
+
+#ifdef SYSTEM_WINDOWS
+
+using ModuleHandle = HMODULE;
+
+#else
+
+using ModuleHandle = void *;
+
+#endif
+
+
+ModuleHandle & glLibrary()
+{
+    static ModuleHandle library = nullptr;
+
+    return library;
+}
+
+
+std::mutex & glLibraryMutex()
+{
+    static std::mutex mutex;
+
+    return mutex;
+}
+
+
+#ifdef SYSTEM_WINDOWS
+
+using WglGetProcAddressFn = void * (__stdcall *)(const char *);
+
+WglGetProcAddressFn & wglGetProcAddressFn()
+{
+    static WglGetProcAddressFn function = nullptr;
+
+    return function;
+}
+
+#endif
+
+
+bool loadGLLibrary()
+{
+    if (glLibrary() != nullptr)
+    {
+        return true;
+    }
+
+#ifdef SYSTEM_WINDOWS
+
+    const auto library = LoadLibrary(_T("OPENGL32.DLL"));
+
+    if (library == nullptr)
+    {
+        return false;
+    }
+
+    // Prevent static linking of opengl32
+    const auto wglGetProcAddress_ = reinterpret_cast<WglGetProcAddressFn>(reinterpret_cast<uintptr_t>(::GetProcAddress(library, "wglGetProcAddress")));
+
+    if (wglGetProcAddress_ == nullptr)
+    {
+        FreeLibrary(library);
+
+        return false;
+    }
+
+    glLibrary() = library;
+    wglGetProcAddressFn() = wglGetProcAddress_;
+
+#else
+
+#ifdef SYSTEM_DARWIN
+    const auto library = dlopen("/System/Library/Frameworks/OpenGL.framework/Versions/Current/OpenGL", RTLD_LAZY);
+#else
+    const auto library = dlopen("libGL.so", RTLD_LAZY);
+#endif
+
+    if (library == nullptr)
+    {
+        return false;
+    }
+
+    glLibrary() = library;
+
+#endif
+
+    return true;
+}
+
+
+void unloadGLLibraryUnlocked()
+{
+    if (glLibrary() == nullptr)
+    {
+        return;
+    }
+
+#ifdef SYSTEM_WINDOWS
+    FreeLibrary(glLibrary());
+    wglGetProcAddressFn() = nullptr;
+#else
+    dlclose(glLibrary());
+#endif
+
+    glLibrary() = nullptr;
+}
+
+
+void invalidateFunctionAddresses()
+{
+    // Previously resolved function pointers may point into the formerly
+    // loaded module and must no longer be called. Invalidating them
+    // enforces re-resolution on next access. Functions resolved through
+    // application-provided callbacks re-resolve through the same callback,
+    // yielding the same addresses as before.
+    for (auto * function : Binding::functions())
+    {
+        function->invalidateAddress();
+    }
+
+    for (auto * function : Binding::additionalFunctions())
+    {
+        function->invalidateAddress();
+    }
+}
+
+
+} // namespace
+
 
 #ifdef SYSTEM_WINDOWS
 
 ProcAddress getProcAddress(const char * name)
 {
-    static auto module = LoadLibrary(_T("OPENGL32.DLL"));
+    std::lock_guard<std::mutex> lock(glLibraryMutex());
 
-	// Prevent static linking of opengl32
-	static auto wglGetProcAddress_ = reinterpret_cast<void * (__stdcall *)(const char *)>((uintptr_t) ::GetProcAddress(module, "wglGetProcAddress"));
-	assert(wglGetProcAddress_ != nullptr);
+    if (!loadGLLibrary())
+    {
+        return nullptr;
+    }
 
-	auto procAddress = wglGetProcAddress_(name);
-	if (procAddress != nullptr)
-	{
-		return reinterpret_cast<ProcAddress>(procAddress);
-	}
+    assert(wglGetProcAddressFn() != nullptr);
 
-	procAddress = (void *) ::GetProcAddress(module, name);
+    auto procAddress = wglGetProcAddressFn()(name);
+    if (procAddress != nullptr)
+    {
+        return reinterpret_cast<ProcAddress>(procAddress);
+    }
+
+    procAddress = (void *) ::GetProcAddress(glLibrary(), name);
     return reinterpret_cast<ProcAddress>(procAddress);
 }
 
@@ -38,20 +181,45 @@ ProcAddress getProcAddress(const char * name)
 
 ProcAddress getProcAddress(const char * name)
 {
-#ifdef SYSTEM_DARWIN
-    static auto library = dlopen("/System/Library/Frameworks/OpenGL.framework/Versions/Current/OpenGL", RTLD_LAZY);
-#else
-    static auto library = dlopen("libGL.so", RTLD_LAZY);
-#endif
+    std::lock_guard<std::mutex> lock(glLibraryMutex());
 
-    assert(library != nullptr);
+    if (!loadGLLibrary())
+    {
+        return nullptr;
+    }
 
-    auto symbol = dlsym(library, name);
+    const auto symbol = dlsym(glLibrary(), name);
 
     return reinterpret_cast<ProcAddress>(symbol);
 }
 
 #endif
+
+bool unloadGLLibrary()
+{
+    std::lock_guard<std::mutex> lock(glLibraryMutex());
+
+    unloadGLLibraryUnlocked();
+
+    invalidateFunctionAddresses();
+
+    return glLibrary() == nullptr;
+}
+
+bool reloadGLLibrary()
+{
+    std::lock_guard<std::mutex> lock(glLibraryMutex());
+
+    unloadGLLibraryUnlocked();
+
+    const auto loaded = loadGLLibrary();
+
+    invalidateFunctionAddresses();
+
+    // On failure, glLibrary() is left as nullptr, so a subsequent
+    // reloadGLLibrary() or getProcAddress() call retries loading.
+    return loaded;
+}
 
 
 } // namespace glbinding

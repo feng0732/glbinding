@@ -62,6 +62,18 @@ public:
 
     /**
     *  @brief
+    *    Invalidates the cached function pointers of all states, enforcing
+    *    re-resolution on next access
+    *
+    *  @remark
+    *    This is used when the underlying OpenGL library is reloaded and
+    *    previously resolved function pointers must no longer be called.
+    *    The configured callback masks are left untouched.
+    */
+    void invalidateAddress();
+
+    /**
+    *  @brief
     *    Check for a valid function pointer in the current state
     *
     *  @return

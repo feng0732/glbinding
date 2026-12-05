@@ -38,6 +38,14 @@ void AbstractFunction::resolveAddress()
     currentState.resolve(m_name);
 }
 
+void AbstractFunction::invalidateAddress()
+{
+    for (auto pos = 0; pos <= maxPos(); ++pos)
+    {
+        state(pos).invalidate();
+    }
+}
+
 const char * AbstractFunction::name() const
 {
     return m_name;

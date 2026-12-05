@@ -79,6 +79,16 @@ public:
 
     /**
     *  @brief
+    *    Invalidate the cached address of the OpenGL function, enforcing
+    *    re-resolution on next access
+    *
+    *  @remark
+    *    The configured callback mask is left untouched.
+    */
+    void invalidate();
+
+    /**
+    *  @brief
     *    Query resolution status
     *
     *  @return
